@@ -38,6 +38,12 @@ public class MainActivity extends Activity {
     }
   }
 
+  @JavascriptInterface public void openNothingX() {
+    Intent i = getPackageManager().getLaunchIntentForPackage("com.nothing.smartcenter");
+    if (i != null) startActivity(i);
+    else runOnUiThread(() -> Toast.makeText(this, "Nothing X introuvable", Toast.LENGTH_LONG).show());
+  }
+
   @JavascriptInterface public void save(String base64) {
     String msg = "Image enregistrée dans Images/Cadrans";
     try {

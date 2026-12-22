@@ -37,24 +37,43 @@ nav{position:fixed;left:16px;right:16px;bottom:0;padding-bottom:calc(12px + env(
 <div class="row">Zoom <input type="range" id="z" min="1" max="3" step="0.05" value="1"></div>
 <p id="m">L’heure de l’aperçu n’est pas enregistrée. Ensuite : Nothing X > galerie de cadrans > Custom > Album dial.</p>
 </main>
+<p><button id="nx">Connexion : ouvrir Nothing X</button></p>
 <nav><button id="h">Accueil</button><button id="p">Personnaliser</button><button id="save" hidden>Enregistrer</button></nav>
 <script>
 const c=document.getElementById('c'),x=c.getContext('2d'),a=document.getElementById('a'),z=document.getElementById('z');
-let style='Orbital',img=null,ox=0,oy=0,last=null;
+let style='Pixel',img=null,ox=0,oy=0,last=null;
 const dot0=0,dot=(X,Y,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(X,Y,r,0,7);x.fill()};
+const g=v=>`rgb(${v},${v},${v})`;
+function line(a,b,d,e,w,col){x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.moveTo(a,b);x.lineTo(d,e);x.stroke()}
+function ring(X,Y,r,w,col,u=0,v=7){x.strokeStyle=col;x.lineWidth=w;x.beginPath();x.arc(X,Y,r,u,v);x.stroke()}
+function ball(X,Y,r,l){const q=x.createRadialGradient(X-r/3,Y-r/3,2,X,Y,r*1.2);q.addColorStop(0,g(l));q.addColorStop(1,g(10));dot(X,Y,r,q)}
+function ticks(n,len,col,big){for(let i=0;i<n;i++){const t=i*6.2832/n,l=i%5?len:len*2,c_=Math.cos(t),s_=Math.sin(t);line(233+c_*(224-l),233+s_*(224-l),233+c_*224,233+s_*224,i%5?2:5,i%(n/4)?col:big)}}
+const F={
+'Pixel':()=>{ball(420,233,160,90);dot(420,233,10,a.value)},
+'Lignes':()=>{[150,200,270,330,390].forEach((X,i)=>line(X,50+i*15,X,180+i*45,4,g(220-i*30)));dot(410,170,9,a.value)},
+'Séparé':()=>{line(300,40,300,426,2,g(90));dot(335,233,9,a.value)},
+'Horizon':()=>{ball(233,620,330,120);dot(233,80,10,a.value)},
+'Classique':()=>{ticks(60,12,g(150),'#fff');dot(233,70,9,a.value)},
+'Précision':()=>ticks(12,18,g(170),a.value),
+'Cercle':()=>{ticks(120,9,g(90),g(200));dot(233,45,10,a.value)},
+'Orbite':()=>{[90,130,170,210].forEach(r=>ring(233,233,r,2,g(55)));ball(150,320,55,150);dot(285,66,10,a.value)},
+'Points':()=>{for(let k=0;k<9;k++){const r=75+k*19,n=Math.floor(r*.55);for(let j=0;j<n;j++){const t=6.283*j/n,f=Math.cos(t+.785);if(f>0)dot(233+r*Math.cos(t),233+r*Math.sin(t),1+2*f,g(60+180*f|0))}}dot(385,233,9,a.value)},
+'Dégradé':()=>{ball(330,140,120,235);ball(280,350,70,60);dot(345,135,17,a.value)},
+'Relief':()=>{for(let k=1;k<17;k++){x.strokeStyle='#820a12';x.lineWidth=2;x.beginPath();for(let d=0;d<=360;d+=3){const t=d*.01745,r=k*19*(1+.14*Math.sin(2*t+k*.1)+.08*Math.sin(3*t+2));x.lineTo(360+r*Math.cos(t),120+r*Math.sin(t))}x.stroke()}},
+'Lune':()=>{x.save();x.beginPath();x.rect(300,0,166,466);x.clip();ball(300,233,200,200);for(let i=0;i<70;i++)dot(300+(i*97)%170,40+(i*53)%390,2+(i*7)%12,'rgba(0,0,0,.2)');x.restore();dot(250,90,6,a.value)},
+'Couches':()=>{[[330,150,85],[355,245,95],[315,320,80]].forEach(q=>dot(...q,'rgba(255,255,255,.2)'));dot(315,75,10,a.value)},
+'Ruche':()=>{for(let i=-4;i<5;i++)for(let j=-3;j<3;j++)dot(233+i*34+(j&1)*17,180+j*30,11,i===1&&j===-1?a.value:g(200-(Math.abs(i)+Math.abs(j))*24))},
+'Sport':()=>{ring(233,233,203,22,g(65),1.83,4.62);ring(233,233,203,22,a.value,4.75,6.23)},
+'Ondes':()=>{for(let k=1;k<6;k++)ring(233,150,k*26,2,g(80-k*8));dot(233,150,12,a.value)}
+};
 function draw(){
  x.fillStyle='#000';x.fillRect(0,0,466,466);
- if(style==='Photo'&&img){const k=Math.max(466/img.width,466/img.height)*z.value,w=img.width*k,h=img.height*k;x.drawImage(img,(466-w)/2+ox,(466-h)/2+oy,w,h)}
- if(style==='Classique'){for(let i=0;i<60;i++){const t=i*Math.PI/30,r=i%5?214:198;x.strokeStyle=i%5?'#666':'#eee';x.lineWidth=i%5?2:5;x.beginPath();x.moveTo(233+r*Math.cos(t),233+r*Math.sin(t));x.lineTo(233+224*Math.cos(t),233+224*Math.sin(t));x.stroke()}dot(233,70,9,a.value)}
- if(style==='Sport'){x.lineWidth=20;for(const[col,u,v]of[['#444',1.9,4.4],[a.value,4.75,6.25]]){x.strokeStyle=col;x.beginPath();x.arc(233,233,205,u,v);x.stroke()}}
- if(style==='Orbital'){x.strokeStyle='#373737';x.lineWidth=2;for(const r of[90,130,170,210]){x.beginPath();x.arc(233,233,r,0,7);x.stroke()}
-  const g=x.createRadialGradient(132,280,5,150,300,60);g.addColorStop(0,'#999');g.addColorStop(1,'#181818');dot(150,300,60,g);dot(285,66,10,a.value)}
- if(style==='Points'){for(let k=0;k<9;k++){const r=75+k*19,n=Math.floor(r*.55);for(let j=0;j<n;j++){const t=6.283*j/n,f=Math.cos(t+.785);if(f>0){const v=60+180*f|0;dot(233+r*Math.cos(t),233+r*Math.sin(t),1+1.8*f,`rgb(${v},${v},${v})`)}}}dot(385,233,9,a.value)}
- if(style==='Topo'){x.strokeStyle='#3a3a3a';x.lineWidth=1.5;for(const[cx,cy]of[[340,140],[130,390]])for(let k=1;k<14;k++){x.beginPath();for(let d=0;d<=360;d+=2){const t=d*Math.PI/180,r=k*17*(1+.13*Math.sin(2*t+cx+k*.08)+.08*Math.sin(3*t+cy));x.lineTo(cx+r*Math.cos(t),cy+r*Math.sin(t))}x.stroke()}dot(340,140,10,a.value)}
+ if(style==='Photo'&&img){const k=Math.max(466/img.width,466/img.height)*z.value,w=img.width*k,h=img.height*k;x.drawImage(img,(466-w)/2+ox,(466-h)/2+oy,w,h)}else F[style]?.();
 }
 const s=document.getElementById('s'),$=id=>document.getElementById(id);
 function pick(n){style=n;for(const b of s.children)b.setAttribute('aria-pressed',b.dataset.n===n);$('name').textContent=n;draw()}
-for(const[n,cat]of[['Orbital','Minimalistes'],['Classique','Classiques'],['Points','Artistiques'],['Topo','Artistiques'],['Sport','Sportifs']]){
+const C={Classique:'Classiques',Précision:'Classiques',Cercle:'Classiques',Pixel:'Minimalistes',Lignes:'Minimalistes',Séparé:'Minimalistes',Horizon:'Minimalistes',Sport:'Sportifs',Ondes:'Sportifs'};
+for(const n of Object.keys(F)){const cat=C[n]||'Artistiques';
  style=n;draw();const b=document.createElement('button');b.dataset.n=n;
  const m=document.createElement('canvas');m.width=m.height=466;m.getContext('2d').drawImage(c,0,0);
  const l=document.createElement('small');l.textContent=cat;b.append(m,n,l);b.onclick=()=>{pick(n);scrollTo({top:0,behavior:'smooth'})};s.append(b)}
@@ -66,7 +85,8 @@ a.oninput=z.oninput=draw;
 c.onpointerdown=e=>{last=e;c.setPointerCapture(e.pointerId)};
 c.onpointermove=e=>{if(!last)return;const k=466/c.clientWidth;ox+=(e.clientX-last.clientX)*k;oy+=(e.clientY-last.clientY)*k;last=e;draw()};
 c.onpointerup=c.onpointercancel=()=>last=null;
-pick('Orbital');
+pick('Pixel');
 const sv=document.getElementById('save');sv.hidden=false;
+document.getElementById('nx').onclick=()=>Android.openNothingX();
 sv.onclick=()=>Android.save(c.toDataURL('image/png').split(',')[1]);
 </script></body></html>
