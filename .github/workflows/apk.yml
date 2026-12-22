@@ -9,12 +9,21 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Code de CMF Companion (licence MIT)
+        run: |
+          git clone https://github.com/StoneHub/CMF-Companion.git .
+          git checkout 4555d28dd2c48bd29a277b9337b35bc9d3a861d7
+          git submodule update --init --recursive
+      - name: Mon style
+        run: |
+          T=app/src/main/java/dev/cmfopen/companion/ui/Theme.kt
+          sed -i 's/dark: Boolean = isSystemInDarkTheme()/dark: Boolean = true/' $T
+          sed -i 's/RoundedCornerShape(2.dp)/RoundedCornerShape(16.dp)/; s/RoundedCornerShape(4.dp)/RoundedCornerShape(24.dp)/; s/RoundedCornerShape(6.dp)/RoundedCornerShape(28.dp)/' $T
+          sed -i 's/>CMF Companion</>Nothing Watch</' app/src/main/res/values/strings.xml
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: '8.9' }
-      - run: gradle assembleDebug
-      - run: gh release create "v1.0.${{ github.run_number }}" app/build/outputs/apk/debug/app-debug.apk --title "Studio de cadrans 1.0.${{ github.run_number }}" --notes "APK Android"
+      - run: ./gradlew :app:assembleDebug
+      - run: gh release create "v2.0.${{ github.run_number }}" app/build/outputs/apk/debug/*.apk --repo "${{ github.repository }}" --title "Nothing Watch 2.0.${{ github.run_number }}" --notes "Basé sur StoneHub/CMF-Companion (MIT)"
         env:
           GH_TOKEN: ${{ github.token }}
