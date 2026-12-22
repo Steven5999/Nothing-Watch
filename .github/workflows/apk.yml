@@ -14,16 +14,133 @@ jobs:
           git clone https://github.com/StoneHub/CMF-Companion.git .
           git checkout 4555d28dd2c48bd29a277b9337b35bc9d3a861d7
           git submodule update --init --recursive
-      - name: Mon style
+      - name: Mes horloges
         run: |
-          T=app/src/main/java/dev/cmfopen/companion/ui/Theme.kt
-          sed -i 's/dark: Boolean = isSystemInDarkTheme()/dark: Boolean = true/' $T
-          sed -i 's/RoundedCornerShape(2.dp)/RoundedCornerShape(16.dp)/; s/RoundedCornerShape(4.dp)/RoundedCornerShape(24.dp)/; s/RoundedCornerShape(6.dp)/RoundedCornerShape(28.dp)/' $T
-          sed -i 's/>CMF Companion</>Nothing Watch</' app/src/main/res/values/strings.xml
+          cat > app/src/main/java/dev/cmfopen/companion/ui/MesHorloges.kt <<'FIN'
+          package dev.cmfopen.companion.ui
+
+          import android.graphics.*
+          import androidx.activity.compose.rememberLauncherForActivityResult
+          import androidx.activity.result.contract.ActivityResultContracts
+          import androidx.compose.foundation.Image
+          import androidx.compose.foundation.layout.*
+          import androidx.compose.foundation.shape.CircleShape
+          import androidx.compose.material3.*
+          import androidx.compose.runtime.*
+          import androidx.compose.ui.Alignment
+          import androidx.compose.ui.Modifier
+          import androidx.compose.ui.draw.clip
+          import androidx.compose.ui.graphics.asImageBitmap
+          import androidx.compose.ui.platform.LocalContext
+          import androidx.compose.ui.unit.dp
+          import dev.cmfopen.companion.CompanionApp
+          import kotlinx.coroutines.launch
+          import net.jpountz.lz4.LZ4Factory
+          import java.io.ByteArrayOutputStream
+          import java.io.File
+          import java.nio.ByteBuffer
+          import java.nio.ByteOrder
+
+          private fun le(v: Int) = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(v).array()
+
+          private fun square(src: Bitmap, size: Int): Bitmap {
+              val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+              val c = Canvas(out)
+              c.drawColor(Color.BLACK)
+              c.clipPath(Path().apply { addCircle(size / 2f, size / 2f, size / 2f, Path.Direction.CW) })
+              val s = minOf(src.width, src.height)
+              val x = (src.width - s) / 2
+              val y = (src.height - s) / 2
+              c.drawBitmap(src, Rect(x, y, x + s, y + s), Rect(0, 0, size, size), Paint(Paint.FILTER_BITMAP_FLAG))
+              return out
+          }
+
+          private fun block(img: Bitmap): ByteArray {
+              val px = IntArray(img.width * img.height)
+              img.getPixels(px, 0, img.width, 0, 0, img.width, img.height)
+              val raw = ByteBuffer.allocate(px.size * 2).order(ByteOrder.LITTLE_ENDIAN)
+              for (p in px) raw.putShort(((Color.red(p) shr 3 shl 11) or (Color.green(p) shr 2 shl 5) or (Color.blue(p) shr 3)).toShort())
+              val packed = LZ4Factory.safeInstance().highCompressor().compress(raw.array())
+              return le(4 or (img.width shl 10) or (img.height shl 21)) + le(packed.size) + packed
+          }
+
+          /** Photo dial container, as described in cmfkit's watchface/photo.py. */
+          private fun photoDial(src: Bitmap): ByteArray {
+              val magic = byteArrayOf(0x6c, 0x8d.toByte(), 0xc4.toByte(), 0xa5.toByte())
+              val full = block(square(src, 466))
+              return ByteArrayOutputStream().apply {
+                  write(magic); write(le(0x12)); write(ByteArray(8)); write(le(full.size))
+                  write(full); write(block(square(src, 270))); write(magic)
+              }.toByteArray()
+          }
+
+          @Composable
+          fun MesHorloges(connected: Boolean) {
+              val ctx = LocalContext.current
+              val scope = rememberCoroutineScope()
+              val dir = remember { File(ctx.filesDir, "horloges").apply { mkdirs() } }
+              var files by remember { mutableStateOf(dir.listFiles().orEmpty().sorted()) }
+              var note by remember { mutableStateOf("") }
+              var busy by remember { mutableStateOf(false) }
+              val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+                  uri ?: return@rememberLauncherForActivityResult
+                  val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                  if (bmp == null) note = "Image illisible" else {
+                      File(dir, "${System.currentTimeMillis()}.png").outputStream().use { square(bmp, 466).compress(Bitmap.CompressFormat.PNG, 100, it) }
+                      files = dir.listFiles().orEmpty().sorted()
+                  }
+              }
+              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                  Text("● Mes horloges", style = MaterialTheme.typography.titleLarge)
+                  Button(onClick = { picker.launch("image/*") }) { Text("Ajouter une horloge") }
+                  files.forEach { f ->
+                      val bmp = remember(f) { BitmapFactory.decodeFile(f.path) } ?: return@forEach
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                          Image(bmp.asImageBitmap(), "Horloge", Modifier.size(96.dp).clip(CircleShape))
+                          Button(enabled = connected && !busy, onClick = {
+                              busy = true
+                              note = "Envoi…"
+                              scope.launch {
+                                  val blob = photoDial(bmp)
+                                  val ok = CompanionApp.instance.watch.withSession("photo face") { s ->
+                                      s.uploadPhotoDial(blob) { done, total -> note = "Envoi ${done * 100 / total} %" }
+                                  }
+                                  note = if (ok == true) "Horloge installée" else "Échec de l’envoi"
+                                  busy = false
+                              }
+                          }) { Text("Envoyer") }
+                          TextButton(enabled = !busy, onClick = { f.delete(); files = files - f }) { Text("Supprimer") }
+                      }
+                  }
+                  if (!connected) Text("Connecte la montre pour envoyer.")
+                  Text(note)
+              }
+          }
+          FIN
+          cat > patch.py <<'FIN'
+          import re
+          def edit(p, old, new):
+              s = open(p).read()
+              assert old in s, f"{p}: introuvable {old}"
+              open(p, "w").write(s.replace(old, new, 1))
+          U = "app/src/main/java/dev/cmfopen/companion/ui/"
+          M = U + "MainActivity.kt"
+          edit(M, '    ALERTS("Alerts", Icons.Outlined.NotificationsNone),\n', '')
+          edit(M, '    APPS("Apps", Icons.Outlined.GridView),\n', '')
+          edit(M, '"Watch"', '"Montre"'); edit(M, '"Faces"', '"Horloges"'); edit(M, '"Settings"', '"Réglages"')
+          edit(M, '                Tab.ALERTS -> AlertsScreen(m)\n', '')
+          edit(M, '                Tab.APPS -> AppsScreen(m)\n', '')
+          edit(M, 'tab = Tab.APPS }', 'tab = Tab.FACES }')
+          edit(U + "FacesScreen.kt", '        Faces(\n            FacesUi(', '        MesHorloges(connected)\n        Faces(\n            FacesUi(')
+          edit("app/build.gradle.kts", 'dependencies {', 'dependencies {\n    implementation("org.lz4:lz4-java:1.8.0")')
+          edit(U + "Theme.kt", 'dark: Boolean = isSystemInDarkTheme()', 'dark: Boolean = true')
+          edit("app/src/main/res/values/strings.xml", '>CMF Companion<', '>Nothing Watch<')
+          FIN
+          python3 patch.py
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
       - run: ./gradlew :app:assembleDebug
-      - run: gh release create "v2.0.${{ github.run_number }}" app/build/outputs/apk/debug/*.apk --repo "${{ github.repository }}" --title "Nothing Watch 2.0.${{ github.run_number }}" --notes "Basé sur StoneHub/CMF-Companion (MIT)"
+      - run: gh release create "v3.0.${{ github.run_number }}" app/build/outputs/apk/debug/*.apk --repo "${{ github.repository }}" --title "Nothing Watch 3.0.${{ github.run_number }}" --notes "Basé sur StoneHub/CMF-Companion (MIT)"
         env:
           GH_TOKEN: ${{ github.token }}
