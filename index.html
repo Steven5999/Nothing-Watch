@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Studio de cadrans</title>
+<meta name="claude:search" content="Créateur de fonds de cadran ronds pour montre connectée. On choisit un décor ou une photo, une couleur d’accent, puis on enregistre une image de 466 × 466 pixels.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:#000;color:#eee;font:14px ui-monospace,Menlo,monospace;color-scheme:dark}
+main{max-width:420px;margin:auto;padding:16px 16px 100px}
+h1{font-size:21px;font-weight:400}h2{font-size:15px;font-weight:400}h1:before,h2:before{content:"● ";color:#e6141e}
+.card{background:#111;border:1px solid #222;border-radius:28px}
+#hero{display:flex;align-items:center;justify-content:space-between;padding:18px}
+#watch{position:relative;width:52%;aspect-ratio:1;border:9px solid #333;border-radius:50%;overflow:hidden;background:#000}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#t{position:absolute;left:13%;top:27%;font-size:clamp(24px,8vw,34px);line-height:1;pointer-events:none}
+#t small{display:block;font-size:10px;margin-top:6px}
+button,label{background:#111;color:#eee;border:1px solid #2a2a2a;border-radius:99px;padding:11px 14px;font:inherit}
+input[type=file]{display:none}
+.row{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap;align-items:center}
+#s{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#s button{border-radius:24px;text-align:left;padding:12px}
+#s canvas{border-radius:50%;width:80%;height:auto;margin:0 auto 8px}
+#s small{display:block;color:#888}
+button[aria-pressed=true]{border-color:#e6141e}
+#save{background:#e6141e}
+input[type=range]{flex:1}
+nav{position:fixed;left:16px;right:16px;bottom:0;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#000;display:flex;justify-content:center;gap:8px}
+</style></head><body><main>
+<h1>CMF Watch Pro 3</h1>
+<div class="card" id="hero"><div>Aperçu<h2 id="name"></h2></div>
+<div id="watch"><canvas id="c" width="466" height="466" aria-label="Aperçu du fond"></canvas><div id="t"></div></div></div>
+<h2 id="cats">Catégories</h2>
+<div id="s"></div>
+<h2 id="perso">Personnalisation</h2>
+<div class="row"><label>Ma photo<input type="file" id="f" accept="image/*"></label><label>Accent <input type="color" id="a" value="#e6141e"></label></div>
+<div class="row">Zoom <input type="range" id="z" min="1" max="3" step="0.05" value="1"></div>
+<p id="m">L’heure de l’aperçu n’est pas enregistrée. Ensuite : Nothing X > galerie de cadrans > Custom > Album dial.</p>
+</main>
+<nav><button id="h">Accueil</button><button id="p">Personnaliser</button><button id="save" hidden>Enregistrer</button></nav>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),a=document.getElementById('a'),z=document.getElementById('z');
+let style='Orbital',img=null,ox=0,oy=0,last=null;
+const dot0=0,dot=(X,Y,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(X,Y,r,0,7);x.fill()};
+function draw(){
+ x.fillStyle='#000';x.fillRect(0,0,466,466);
+ if(style==='Photo'&&img){const k=Math.max(466/img.width,466/img.height)*z.value,w=img.width*k,h=img.height*k;x.drawImage(img,(466-w)/2+ox,(466-h)/2+oy,w,h)}
+ if(style==='Classique'){for(let i=0;i<60;i++){const t=i*Math.PI/30,r=i%5?214:198;x.strokeStyle=i%5?'#666':'#eee';x.lineWidth=i%5?2:5;x.beginPath();x.moveTo(233+r*Math.cos(t),233+r*Math.sin(t));x.lineTo(233+224*Math.cos(t),233+224*Math.sin(t));x.stroke()}dot(233,70,9,a.value)}
+ if(style==='Sport'){x.lineWidth=20;for(const[col,u,v]of[['#444',1.9,4.4],[a.value,4.75,6.25]]){x.strokeStyle=col;x.beginPath();x.arc(233,233,205,u,v);x.stroke()}}
+ if(style==='Orbital'){x.strokeStyle='#373737';x.lineWidth=2;for(const r of[90,130,170,210]){x.beginPath();x.arc(233,233,r,0,7);x.stroke()}
+  const g=x.createRadialGradient(132,280,5,150,300,60);g.addColorStop(0,'#999');g.addColorStop(1,'#181818');dot(150,300,60,g);dot(285,66,10,a.value)}
+ if(style==='Points'){for(let k=0;k<9;k++){const r=75+k*19,n=Math.floor(r*.55);for(let j=0;j<n;j++){const t=6.283*j/n,f=Math.cos(t+.785);if(f>0){const v=60+180*f|0;dot(233+r*Math.cos(t),233+r*Math.sin(t),1+1.8*f,`rgb(${v},${v},${v})`)}}}dot(385,233,9,a.value)}
+ if(style==='Topo'){x.strokeStyle='#3a3a3a';x.lineWidth=1.5;for(const[cx,cy]of[[340,140],[130,390]])for(let k=1;k<14;k++){x.beginPath();for(let d=0;d<=360;d+=2){const t=d*Math.PI/180,r=k*17*(1+.13*Math.sin(2*t+cx+k*.08)+.08*Math.sin(3*t+cy));x.lineTo(cx+r*Math.cos(t),cy+r*Math.sin(t))}x.stroke()}dot(340,140,10,a.value)}
+}
+const s=document.getElementById('s'),$=id=>document.getElementById(id);
+function pick(n){style=n;for(const b of s.children)b.setAttribute('aria-pressed',b.dataset.n===n);$('name').textContent=n;draw()}
+for(const[n,cat]of[['Orbital','Minimalistes'],['Classique','Classiques'],['Points','Artistiques'],['Topo','Artistiques'],['Sport','Sportifs']]){
+ style=n;draw();const b=document.createElement('button');b.dataset.n=n;
+ const m=document.createElement('canvas');m.width=m.height=466;m.getContext('2d').drawImage(c,0,0);
+ const l=document.createElement('small');l.textContent=cat;b.append(m,n,l);b.onclick=()=>{pick(n);scrollTo({top:0,behavior:'smooth'})};s.append(b)}
+const tick=()=>{const d=new Date(),f=v=>String(v).padStart(2,'0');$('t').innerHTML=f(d.getHours())+'<br>'+f(d.getMinutes())+'<small>'+d.toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'}).toUpperCase()+'</small>'};
+tick();setInterval(tick,5000);
+$('h').onclick=()=>scrollTo({top:0,behavior:'smooth'});$('p').onclick=()=>$('perso').scrollIntoView({behavior:'smooth'});
+document.getElementById('f').onchange=e=>{const file=e.target.files[0];if(!file)return;const i=new Image();i.onload=()=>{img=i;ox=oy=0;pick('Photo')};i.onerror=()=>document.getElementById('m').textContent='Image illisible, essaie un JPG ou un PNG.';i.src=URL.createObjectURL(file)};
+a.oninput=z.oninput=draw;
+c.onpointerdown=e=>{last=e;c.setPointerCapture(e.pointerId)};
+c.onpointermove=e=>{if(!last)return;const k=466/c.clientWidth;ox+=(e.clientX-last.clientX)*k;oy+=(e.clientY-last.clientY)*k;last=e;draw()};
+c.onpointerup=c.onpointercancel=()=>last=null;
+pick('Orbital');
+const sv=document.getElementById('save');sv.hidden=false;
+sv.onclick=()=>Android.save(c.toDataURL('image/png').split(',')[1]);
+</script></body></html>
